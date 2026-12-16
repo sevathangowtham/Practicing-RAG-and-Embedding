@@ -18,8 +18,17 @@ doc_long   = np.array([10.0, 20.0, 0.0])
 doc_other  = np.array([2.0, 1.0, 0.0])
 
 def euciled(a, b):
-    return np.linalg(a - b)
+    return np.linalg.norm(a - b)
 
 def dot(a, b):
     return np.dot(a, b)
+
+def cosine(a ,b):
+    return np.dot(a, b) / np.linalg.norm(a) * np.linalg.norm(b)
+
+for name, d in [("doc_long ", doc_long), ("doc_other", doc_other)]:   # loop over both candidate docs
+    print(name,                                      # label which doc we are scoring
+          "| euclid:", round(euciled(q, d), 2),       # distance: LOWER is closer
+          "| dot:", round(dot(q, d), 2),             # dot: HIGHER is closer
+          "| cosine:", round(cosine(q, d), 2))
 
