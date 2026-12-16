@@ -10,3 +10,16 @@ def colsecoin(a,b):
 print('cat vs dog', round(colsecoin(cat , dog),2))
 print('cat vs lion', round(colsecoin(cat , dog),2))
 print("cat vs car :", round(colsecoin(cat, car), 2))
+
+# embedding this will help us to find the closest words. 
+# how closeness mesured. 
+q          = np.array([1.0, 2.0, 0.0])              
+doc_long   = np.array([10.0, 20.0, 0.0])          
+doc_other  = np.array([2.0, 1.0, 0.0])
+
+def euciled(a, b):
+    return np.linalg(a - b)
+
+def dot(a, b):
+    return np.dot(a, b)
+
