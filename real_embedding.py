@@ -2,7 +2,7 @@ from sentence_transformers import SentenceTransformer, util   # SentenceTransfor
 
 model = SentenceTransformer("all-MiniLM-L6-v2")    # downloads and loads a small pretrained embedding mode
 
-query = "where sat cat"               # what the user types; note it shares NO words with the refund sentence below
+query = "i'm playing the game of cricket"               # what the user types; note it shares NO words with the refund sentence below
 
 docs = [                                           # our tiny "knowledge base" of three chunks
     "Our refund policy allows returns within 30 days.",   # relevant by meaning, not by words

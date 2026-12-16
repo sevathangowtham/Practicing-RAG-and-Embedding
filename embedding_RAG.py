@@ -18,13 +18,13 @@ doc_long   = np.array([10.0, 20.0, 0.0])
 doc_other  = np.array([2.0, 1.0, 0.0])
 
 def euciled(a, b):
-    return np.linalg.norm(a - b)
+    return np.linalg.norm(a - b) #this will tell us how far away from the vector 
 
 def dot(a, b):
-    return np.dot(a, b)
+    return np.dot(a, b)  # multiply with coresponding pocession
 
 def cosine(a ,b):
-    return np.dot(a, b) / np.linalg.norm(a) * np.linalg.norm(b)
+    return np.dot(a, b) / np.linalg.norm(a) * np.linalg.norm(b)  # how my vectors are maching to queary.
 
 for name, d in [("doc_long ", doc_long), ("doc_other", doc_other)]:   # loop over both candidate docs
     print(name,                                      # label which doc we are scoring
