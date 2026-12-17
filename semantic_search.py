@@ -25,7 +25,7 @@ q_vec = model.encode(query)                               # QUERYING: embed the 
 
 scores = util.cos_sim(q_vec, doc_vecs)[0].numpy()         # cosine vs every chunk; [0] = the single query row; .numpy() makes it a plain array
 
-k = 3                                                     # how many chunks we want to keep
+k = 2                                              # how many chunks we want to keep
 top_idx = np.argsort(scores)[::-1][:k]                    # argsort = indices from lowest to highest score; [::-1] flips to highest first; [:k] keeps the best k
 
 print("Query:", query)                                    # show what we searched
