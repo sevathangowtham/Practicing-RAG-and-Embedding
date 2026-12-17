@@ -1,11 +1,15 @@
-import numpy as np                                        # sorting scores
-from sentence_transformers import SentenceTransformer, util   # embedding model + cosine helper
-import anthropic                                       # official Claude client
+# RAG demo: embeddings + retrieval + prompt building (NO API key needed)
+# Install once:  pip install sentence-transformers
+# Run:           python rag_no_key.py
 
-model = SentenceTransformer("all-MiniLM-L6-v2")           # same embedding model for docs and query (golden rule)
-client = anthropic.Anthropic()                # reads ANTHROPIC_API_KEY from your environment
+import numpy as np                                            # used to sort the similarity scores
+from sentence_transformers import SentenceTransformer, util   # model loader + ready-made cosine similarity
 
-docs = [                                                  # knowledge base, one chunk per line
+# ---------- 1. LOAD THE EMBEDDING MODEL ----------
+model = SentenceTransformer("all-MiniLM-L6-v2")               # small pretrained model (384 dims); downloads ~90 MB on first run; same model for docs AND queries
+
+# ---------- 2. KNOWLEDGE BASE (our "documents") ----------
+docs = [                                                      # one chunk of text per line
     "Our refund policy allows returns within 30 days.",
     "Refunds are sent to your original payment method in 5 business days.",
     "Reset your password from the login page.",
@@ -13,30 +17,55 @@ docs = [                                                  # knowledge base, one 
     "The cat sat on the sofa all afternoon.",
     "Contact support at help@example.com for any issue.",
 ]
-doc_vecs = model.encode(docs)                             # INDEXING: embed all chunks once
 
-def retrieve(query, k=3, min_score=0.3):                  # RETRIEVE step, wrapped as a function
-    q_vec = model.encode(query)                           # embed the question
-    scores = util.cos_sim(q_vec, doc_vecs)[0].numpy()     # cosine vs every chunk
-    top_idx = np.argsort(scores)[::-1][:k]                # best k indices, highest first
-    return [docs[i] for i in top_idx if scores[i] >= min_score]   # keep only chunks above the threshold (drops junk)
+# ---------- 3. INDEXING (done once) ----------
+doc_vecs = model.encode(docs)                                 # turn every chunk into a vector (6 rows x 384 columns); real RAG stores this in a vector DB
 
-def answer(query):                                        # full RAG: retrieve -> augment -> generate
-    chunks = retrieve(query)                              # R: get relevant chunks
-    if not chunks:                                        # nothing relevant found
-        return "I could not find this in the documents."  # honest fallback instead of guessing
-    context = "\n".join(f"- {c}" for c in chunks)         # A: format chunks as a bullet list for the prompt
-    prompt = (                                            # the augmented prompt
+# ---------- 4. RETRIEVE ----------
+def retrieve(query, k=3, min_score=0.3):                      # k = how many chunks to keep, min_score = junk filter
+    q_vec = model.encode(query)                               # embed the user's question with the SAME model
+    scores = util.cos_sim(q_vec, doc_vecs)[0].numpy()         # cosine similarity vs every chunk; [0] = the single query row; .numpy() = plain array
+    top_idx = np.argsort(scores)[::-1][:k]                    # argsort gives low-to-high indices; [::-1] flips to high-to-low; [:k] keeps the best k
+    results = []                                              # will hold (score, chunk) pairs
+    for i in top_idx:                                         # loop over the best k indices
+        if scores[i] >= min_score:                            # skip chunks that are too weak (they add noise)
+            results.append((float(scores[i]), docs[i]))       # float() converts numpy number to normal number
+    return results                                            # list of relevant chunks with their scores
+
+# ---------- 5. AUGMENT (build the prompt) ----------
+def build_prompt(query, chunks):                              # chunks = output of retrieve()
+    context = "\n".join(f"- {text}" for _, text in chunks)    # turn chunks into a bullet list (ignore the score with _)
+    return (                                                  # the prompt an LLM would receive
         "Answer the question using ONLY the context below. "
-        "If the answer is not in the context, say you don't know.\n\n"   # the rule that prevents hallucination
-        f"Context:\n{context}\n\n"                        # retrieved text goes here
-        f"Question: {query}"                              # the user's question
+        "If the answer is not in the context, say you don't know.\n\n"   # rule that prevents hallucination
+        f"Context:\n{context}\n\n"                            # retrieved text goes here
+        f"Question: {query}"                                  # the user's question
     )
-    response = client.messages.create(                    # G: call the LLM
-        model="claude-sonnet-4-6",                        # any Claude model works; check docs for the latest name
-        max_tokens=300,                                   # cap the answer length
-        messages=[{"role": "user", "content": prompt}],   # send our prompt as the user message
-    )
-    return response.content[0].text                       # the text of the model's reply
 
-print(answer("how do I get my money back"))               # try it
+# ---------- 6. RUN THE PIPELINE ----------
+def ask(query):                                               # full RAG without the final LLM call
+    chunks = retrieve(query)                                  # R: retrieve
+    print("\nQuestion:", query)                               # show the question
+    print("\nRetrieved chunks:")                              # show what retrieval found
+    if not chunks:                                            # nothing passed the threshold
+        print("  (none) -> the LLM would answer: 'I could not find this in the documents.'")
+        return                                                # stop here, do not build a prompt
+    for score, text in chunks:                                # print each chunk with its score
+        print(f"  {score:.2f} | {text}")
+    print("\nPrompt that would be sent to the LLM:\n")        # A: augment
+    print(build_prompt(query, chunks))                        # print the final prompt
+
+ask("can i get support email id ")                             # relevant question: should retrieve the 2 refund chunks
+ask("who won the cricket match")                              # off-topic question: should retrieve nothing useful
+
+# ---------- OPTIONAL: real LLM answer (needs API key) ----------
+# pip install anthropic
+# set ANTHROPIC_API_KEY=sk-ant-...     (Windows cmd, same terminal)
+#
+# import anthropic
+# client = anthropic.Anthropic()
+# reply = client.messages.create(
+#     model="claude-sonnet-4-6", max_tokens=300,
+#     messages=[{"role": "user", "content": build_prompt(query, chunks)}],
+# )
+# print(reply.content[0].text)
